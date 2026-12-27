@@ -6,6 +6,10 @@ Je bestanden blijven op je eigen computer. Zodra je een map opent, blokkeert de 
 
 *English: checks a repository for email addresses, names, keys and photo locations before you make it public, including old versions and commit authors. Runs offline in your browser; use the English button at the top.*
 
+<!-- screenshots:start -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Publiceercheck" width="1200"></picture>
+<!-- screenshots:end -->
+
 ## Gebruiken
 
 1. Download `Pre-publish-Checker.html` bij [Releases](../../releases/latest) en dubbelklik erop.
