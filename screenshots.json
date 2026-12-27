@@ -1,0 +1,8 @@
+{
+  "build": "node build.js",
+  "page": "dist/Pre-publish-Checker.html",
+  "dark": true,
+  "shots": [
+    { "name": "overview", "alt": "Het voorbeeld in Publiceercheck", "steps": [{ "click": "#example" }] }
+  ]
+}
