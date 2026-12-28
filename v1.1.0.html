@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/pre-publish-checker/program/; form-action 'none'; base-uri 'none'">
+<title>Publiceercheck</title>
+<link rel="icon" href="data:,">
+<style>
+/* One column that reads like a checklist. Colour only says something about a result: red = fix, yellow = look, green = fine. */
+:root { color-scheme:light; --bg:#fff; --soft:#f3f2f7; --ink:#1d1a29; --dim:#5c586d; --rule:#d6d3e0; --accent:#4b3aa8; --on-accent:#fff;
+  --red:#a81c2c; --red-soft:#fce9ea; --yellow:#7a5200; --yellow-soft:#fdf1cf; --green:#17633a; --green-soft:#e1f4e8; --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace }
+:root[data-theme=dark] { color-scheme:dark; --bg:#17151f; --soft:#221f2e; --ink:#eceaf4; --dim:#b0abc3; --rule:#403b54; --accent:#b7a9ff; --on-accent:#1d1a29;
+  --red:#ff9aa4; --red-soft:#44202a; --yellow:#f4ca66; --yellow-soft:#3e3218; --green:#8fdcae; --green-soft:#1c3a2a }
+@media (prefers-color-scheme:dark) { :root:not([data-theme]) { color-scheme:dark; --bg:#17151f; --soft:#221f2e; --ink:#eceaf4; --dim:#b0abc3; --rule:#403b54; --accent:#b7a9ff; --on-accent:#1d1a29;
+  --red:#ff9aa4; --red-soft:#44202a; --yellow:#f4ca66; --yellow-soft:#3e3218; --green:#8fdcae; --green-soft:#1c3a2a } }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,"Segoe UI",sans-serif }
+header, main { max-width:62rem; margin:0 auto; padding:0 1.25rem }
+header { display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; align-items:center; justify-content:space-between; padding-top:1rem; padding-bottom:1rem }
+nav { display:flex; flex-wrap:wrap; gap:.5rem }
+h1, h2, h3, p, ul { margin:0 }
+h1 { font-size:1.15rem }
+h2 { font-size:1.6rem; line-height:1.2 }
+h3 { font-size:1.15rem; line-height:1.3 }
+p, #stats { max-width:70ch }
+.dim, small { color:var(--dim) }
+button, .file, select, textarea { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--dim); border-radius:8px }
+button, .file, select { min-height:44px; padding:.45rem 1rem; cursor:pointer }
+button:hover { background:var(--soft) }
+button:disabled { opacity:.6; cursor:not-allowed }
+.file, .act { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600 }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+.file:hover, .act:hover { background:var(--accent); text-decoration:underline }
+.quiet { border-color:transparent; color:var(--accent) }
+a { color:var(--accent); overflow-wrap:anywhere }
+:focus-visible, .file:focus-within { outline:3px solid var(--accent); outline-offset:2px }
+main { padding-bottom:4rem; display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem }
+main > * { min-width:0 }
+#status:empty { display:none }
+#update { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; background:var(--soft); border-radius:12px; padding:.9rem 1.1rem }
+#update p { flex:1 1 20rem }
+#start { border:2px dashed var(--dim); border-radius:16px; padding:clamp(1.5rem,6vw,4.5rem) clamp(1.1rem,6vw,4rem); display:grid; gap:1.1rem }
+#start h2 { font-size:clamp(1.8rem,5vw,2.9rem); letter-spacing:-.02em }
+#choices { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem }
+#banner { grid-template-columns:minmax(0,1fr); border-radius:16px; padding:1.5rem; display:grid; gap:.6rem; justify-items:start }
+#banner h2 { font-size:clamp(1.6rem,4vw,2.2rem) }
+#banner h2:focus { outline:none }
+#banner.stop { background:var(--red-soft) } #banner.stop h2 { color:var(--red) }
+#banner.check { background:var(--yellow-soft) } #banner.check h2 { color:var(--yellow) }
+#banner.clean { background:var(--green-soft) } #banner.clean h2 { color:var(--green) }
+#stats { padding-left:1.2rem }
+.warn { font-weight:600 }
+summary { cursor:pointer; color:var(--accent); padding:.5rem 0; width:max-content; max-width:100% }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:1rem 1.5rem; padding:.5rem 0 }
+.two label { display:block; font-weight:600 }
+textarea { width:100%; min-height:6rem; padding:.5rem .7rem; font-family:var(--mono); font-size:.9rem; resize:vertical }
+.tick { display:flex; gap:.6rem; align-items:center; min-height:44px; cursor:pointer }
+input[type=checkbox] { width:1.2rem; height:1.2rem; accent-color:var(--accent) }
+.group { padding:1.5rem 0; border-top:1px solid var(--rule) }
+.group h3 { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center }
+.tag { font-size:.85rem; font-weight:600; padding:.15rem .6rem; border-radius:99px; background:var(--yellow-soft); color:var(--yellow) }
+.group.stop .tag { background:var(--red-soft); color:var(--red) }
+.group > p { margin-top:.3rem }
+.group details p { margin-bottom:.5rem }
+.group ul { list-style:none; padding:0; display:grid; gap:.5rem; margin-top:.4rem }
+.group li { background:var(--soft); border-radius:10px; padding:.8rem 1rem; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem 1rem; align-items:start }
+.group li button { grid-column:2; grid-row:1 / span 2 }
+.what, .where { overflow-wrap:anywhere }
+.what strong, .where { font-family:var(--mono); font-size:.92rem }
+.where { grid-column:1 }
+.state { color:var(--dim); margin-left:.7rem }
+@media (max-width:600px) { .group li { grid-template-columns:minmax(0,1fr) } .group li button { grid-column:1; grid-row:auto; justify-self:start } .state { display:block; margin-left:0 } }
+#hint { position:fixed; inset:.75rem; z-index:2; display:grid; place-items:center; border:4px dashed var(--accent); border-radius:16px; background:var(--soft); font-size:1.8rem; font-weight:600; pointer-events:none }
+dialog { border:0; border-radius:16px; padding:1.5rem; width:min(44rem,92vw); background:var(--bg); color:var(--ink) }
+dialog::backdrop { background:rgba(20,16,35,.6) }
+dialog h3 { margin:1.1rem 0 .3rem }
+dialog ul { padding-left:1.2rem }
+dialog form, dialog h3 ~ p { margin-top:.8rem }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <nav>
+    <label class="file"><span data-t="choose"></span><input type="file" id="files" webkitdirectory></label>
+    <button type="button" id="again" data-t="again" hidden></button>
+    <button type="button" id="clear" data-t="clear" hidden></button>
+    <button type="button" class="quiet" id="help" data-t="help"></button>
+    <button type="button" class="quiet" id="lang"></button>
+  </nav>
+</header>
+<main>
+  <div id="update" role="status" hidden>
+    <p id="updateText"></p>
+    <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+    <button type="button" id="updateLater" data-t="updateLater"></button>
+  </div>
+  <p id="status" role="status"></p>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <p><button type="button" id="example" data-t="example"></button></p>
+    <p class="dim" data-t="privacy"></p>
+  </section>
+  <section id="choose" hidden><h2 data-t="several"></h2><div id="choices"></div></section>
+  <div id="banner" hidden>
+    <h2 id="verdict" tabindex="-1"></h2>
+    <p id="summary"></p>
+    <ul id="stats"></ul>
+    <button type="button" id="save" data-t="save"></button>
+  </div>
+  <details id="lists">
+    <summary data-t="lists"></summary>
+    <div class="two">
+      <div><label for="words" data-t="words"></label><textarea id="words" spellcheck="false" autocomplete="off" aria-describedby="wordsHelp"></textarea><small id="wordsHelp" data-t="wordsHelp"></small></div>
+      <div><label for="ok" data-t="ok"></label><textarea id="ok" spellcheck="false" autocomplete="off" aria-describedby="okHelp"></textarea><small id="okHelp" data-t="okHelp"></small></div>
+    </div>
+    <label class="tick"><input type="checkbox" id="keep"><span data-t="keep"></span></label>
+  </details>
+  <div id="findings"></div>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="tick"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <p><button type="button" id="updateCheck" data-t="updateCheck"></button> <a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></p>
+    <p id="updateState" role="status"></p>
+  </div>
+  <p><label><span data-t="theme"></span> <select id="theme"></select></label></p>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'pre-publish-checker',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.1.0',      // the release gets the same number, with a v in front
+  file: 'Pre-publish-Checker.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Reads a .git folder without git: loose objects, packs (with deltas), branches and tags.
+// Format: https://git-scm.com/docs/gitformat-pack
+const Git = (() => {
+  const text = (b) => new TextDecoder().decode(b);
+  const hex = (b, at, n) => { let s = ''; for (let i = at; i < at + n; i++) s += b[i].toString(16).padStart(2, '0'); return s; };
+  const TYPES = { 1: 'commit', 2: 'tree', 3: 'blob', 4: 'tag' };
+  const CACHE = 64e6; // bytes of unpacked objects kept for deltas
+
+  function applyDelta(base, delta) {
+    let p = 0;
+    const size = () => { let n = 0, m = 1, c; do { c = delta[p++]; n += (c & 127) * m; m *= 128; } while (c & 128); return n; };
+    if (size() !== base.length) throw new Error('delta');
+    const out = new Uint8Array(size());
+    let o = 0;
+    while (p < delta.length) {
+      const c = delta[p++];
+      if (c & 128) {
+        let off = 0, len = 0;
+        for (let i = 0; i < 4; i++) if (c & (1 << i)) off += delta[p++] * 2 ** (8 * i);
+        for (let i = 0; i < 3; i++) if (c & (16 << i)) len += delta[p++] * 2 ** (8 * i);
+        if (!len) len = 65536;
+        out.set(base.subarray(off, off + len), o); o += len;
+      } else { out.set(delta.subarray(p, p + c), o); p += c; o += c; }
+    }
+    return out;
+  }
+
+  // files: Map from path inside .git to { read }. inflate: bytes -> bytes (zlib).
+  async function open(files, inflate) {
+    const load = async (p) => (files.has(p) ? files.get(p).read() : null);
+    const config = text(await load('config') || new Uint8Array());
+    const H = /objectformat\s*=\s*sha256/i.test(config) ? 32 : 20;
+    const isId = (s) => s.length === H * 2 && /^[0-9a-f]+$/.test(s);
+    const loose = new Map(), packed = new Map(), packs = [], problems = new Set();
+    for (const p of files.keys()) {
+      const m = /^objects\/([0-9a-f]{2})\/([0-9a-f]+)$/.exec(p);
+      if (m && isId(m[1] + m[2])) loose.set(m[1] + m[2], p);
+    }
+    for (const p of files.keys()) {
+      if (!/^objects\/pack\/.+\.pack$/.test(p)) continue;
+      const idx = await load(p.replace(/pack$/, 'idx'));
+      const v = idx && new DataView(idx.buffer, idx.byteOffset, idx.byteLength);
+      if (!v || v.getUint32(0) !== 0xff744f63 || v.getUint32(4) !== 2) { problems.add('pack'); continue; }
+      const n = v.getUint32(8 + 255 * 4), ids = 8 + 1024, small = ids + n * (H + 4), big = small + n * 4;
+      const pack = { path: p, bytes: null, next: new Map(), at: new Map() }, offsets = [];
+      for (let i = 0; i < n; i++) {
+        let off = v.getUint32(small + i * 4);
+        if (off >= 2 ** 31) off = Number(v.getBigUint64(big + (off - 2 ** 31) * 8));
+        const id = hex(idx, ids + i * H, H);
+        packed.set(id, { pack, off }); offsets.push(off);
+      }
+      offsets.sort((a, b) => a - b).forEach((o, i) => pack.next.set(o, offsets[i + 1] || 0));
+      packs.push(pack);
+    }
+    if (files.has('shallow')) problems.add('shallow');
+    if (files.has('objects/info/alternates')) problems.add('missing');
+
+    const cache = new Map();
+    let cached = 0;
+    async function fromPack(pack, off) {
+      const key = pack.path + off;
+      if (cache.has(key)) return cache.get(key);
+      const b = pack.bytes ||= await load(pack.path);
+      let p = off, c = b[p++];
+      const kind = (c >> 4) & 7;
+      while (c & 128) c = b[p++];
+      let base;
+      if (kind === 6) {
+        c = b[p++];
+        let back = c & 127;
+        while (c & 128) { c = b[p++]; back = (back + 1) * 128 + (c & 127); }
+        base = await fromPack(pack, off - back);
+      } else if (kind === 7) { base = await object(hex(b, p, H)); p += H; if (!base) throw new Error('missing base'); }
+      const data = await inflate(b.subarray(p, pack.next.get(off) || b.length - H));
+      const got = base ? { type: base.type, data: applyDelta(base.data, data) } : { type: TYPES[kind], data };
+      cache.set(key, got); cached += got.data.length;
+      for (const [k, x] of cache) { if (cached <= CACHE) break; cache.delete(k); cached -= x.data.length; }
+      return got;
+    }
+    async function object(id) {
+      const at = packed.get(id);
+      if (at) return fromPack(at.pack, at.off);
+      if (!loose.has(id)) return null;
+      const raw = await inflate(await load(loose.get(id))), z = raw.indexOf(0);
+      return { type: text(raw.subarray(0, z)).split(' ')[0], data: raw.subarray(z + 1) };
+    }
+    async function need(id, type) {
+      let o = null;
+      try { o = await object(id); } catch { /* damaged */ }
+      if (!o || (type && o.type !== type)) { problems.add('missing'); return null; }
+      return o;
+    }
+
+    // Branches and tags. The stash is never pushed.
+    const refs = new Map();
+    for (const line of text(await load('packed-refs') || new Uint8Array()).split('\n')) {
+      const [id, name] = line.trim().split(' ');
+      if (name && isId(id)) refs.set(name, id);
+    }
+    for (const p of files.keys()) if (p.startsWith('refs/') || p === 'HEAD') { const id = text(await load(p)).trim(); if (isId(id)) refs.set(p, id); }
+    refs.delete('refs/stash');
+    // Newer git can keep its branches in another format; then every commit in the folder is read.
+    if ([...files.keys()].some((p) => p.startsWith('reftable/'))) {
+      for (const id of [...loose.keys(), ...packed.keys()]) { const o = await need(id); if (o && (o.type === 'commit' || o.type === 'tag')) refs.set(id, id); }
+    }
+
+    const person = (s) => { const m = /^(.*?) ?<([^>]*)> ?(\d+)?/.exec(s || ''); return m ? { name: m[1], email: m[2], time: Number(m[3]) || 0 } : null; };
+    function headers(data) {
+      const s = text(data), cut = s.indexOf('\n\n'), h = { parent: [] };
+      for (const line of s.slice(0, cut < 0 ? s.length : cut).split('\n')) {
+        const i = line.indexOf(' '), k = line.slice(0, i), val = line.slice(i + 1);
+        if (k === 'parent') h.parent.push(val); else if (k && !(k in h)) h[k] = val;
+      }
+      h.message = cut < 0 ? '' : s.slice(cut + 2);
+      return h;
+    }
+    function* tree(data) {
+      for (let p = 0; p < data.length;) {
+        const sp = data.indexOf(32, p), z = data.indexOf(0, sp);
+        yield { mode: text(data.subarray(p, sp)), name: text(data.subarray(sp + 1, z)), id: hex(data, z + 1, H) };
+        p = z + 1 + H;
+      }
+    }
+
+    // Commits with parents first, so that a file belongs to the commit that added it.
+    const commits = [], tags = [], state = new Map(), stack = [];
+    for (let id of refs.values()) {
+      let o = await need(id);
+      while (o && o.type === 'tag') {
+        if (state.has(id)) { o = null; break; }
+        state.set(id, 2);
+        const h = headers(o.data);
+        tags.push({ id, name: h.tag, tagger: person(h.tagger), message: h.message });
+        id = h.object; o = await need(id);
+      }
+      if (o && o.type === 'commit') stack.push(id);
+    }
+    const shallow = new Set(text(await load('shallow') || new Uint8Array()).split('\n'));
+    const waiting = new Map();
+    while (stack.length) {
+      const id = stack[stack.length - 1];
+      if (state.get(id) === 2) { stack.pop(); continue; }
+      if (state.get(id) === 1) { state.set(id, 2); commits.push(waiting.get(id)); waiting.delete(id); stack.pop(); continue; }
+      const o = await need(id, 'commit');
+      if (!o) { state.set(id, 2); stack.pop(); continue; }
+      const h = headers(o.data);
+      state.set(id, 1);
+      waiting.set(id, { id, tree: h.tree, author: person(h.author), committer: person(h.committer), message: h.message });
+      if (!shallow.has(id)) for (const p of h.parent) if (!state.has(p)) stack.push(p);
+    }
+
+    // Every version of every file: { id, path, commit }.
+    const versions = [], seen = new Set();
+    async function walk(id, dir, commit) {
+      if (seen.has(id + dir)) return;
+      seen.add(id + dir);
+      const o = await need(id, 'tree');
+      if (!o) return;
+      for (const e of tree(o.data)) {
+        const path = dir + e.name;
+        if (/^0?40000$/.test(e.mode)) await walk(e.id, path + '/', commit);
+        else if (e.mode !== '160000' && !seen.has(e.id + ' ' + path)) { seen.add(e.id + ' ' + path); versions.push({ id: e.id, path, commit }); }
+      }
+    }
+    for (const c of commits) await walk(c.tree, '', c);
+    const blob = async (id) => (await need(id, 'blob'))?.data || null;
+    const branches = [...refs.keys()].filter((r) => r.startsWith('refs/')).map((r) => r.replace(/^refs\/(heads|tags|remotes)\//, ''));
+    return { commits, tags, versions, blob, branches, problems, algorithm: H === 32 ? 'SHA-256' : 'SHA-1' };
+  }
+  return { open };
+})();
+if (typeof module !== 'undefined') module.exports = Git;
+</script>
+<script>
+'use strict';
+// What counts as a leak in one file. Returns hits: { rule, value, line, note }.
+const Rules = (() => {
+  // stop: do not publish. check: a person has to look.
+  const LEVEL = { authorEmail: 'stop', key: 'stop', keyFile: 'stop', location: 'stop', iban: 'stop', bsn: 'stop', word: 'stop',
+    maybeKey: 'check', email: 'check', authorName: 'check', property: 'check', phone: 'check', address: 'check', homePath: 'check', trace: 'check', unread: 'check' };
+
+  const KEYS = [
+    ['GitHub', /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9._-]{36,2000}|github_pat_[A-Za-z0-9_]{50,255})/g],
+    ['Anthropic', /sk-ant-[A-Za-z0-9_-]{20,200}/g],
+    ['OpenAI', /(?<![A-Za-z0-9-])sk-(?!ant-)(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{32,200}/g],
+    ['AWS', /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z2-7]{16}(?![A-Za-z0-9])/g],
+    ['Google', /(?<![A-Za-z0-9_-])AIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g],
+    ['Google OAuth', /GOCSPX-[A-Za-z0-9_-]{28}/g],
+    ['Slack', /xox[abeoprs]-[A-Za-z0-9-]{20,250}|hooks\.slack\.com\/services\/T\w+\/B\w+\/\w{20,}/g],
+    ['Discord', /discord(?:app)?\.com\/api\/webhooks\/\d{15,}\/[\w-]{50,}|(?<![\w-])[MNO][\w-]{23,27}\.[\w-]{6}\.[\w-]{27,40}(?![\w-])/g],
+    ['Stripe', /(?<![A-Za-z0-9])[sr]k_live_[A-Za-z0-9]{20,}/g],
+    ['npm', /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])/g],
+    ['PyPI', /pypi-AgE[A-Za-z0-9_-]{50,}/g],
+    ['Hugging Face', /(?<![A-Za-z0-9])hf_[A-Za-z0-9]{34}(?![A-Za-z0-9])/g],
+    ['Telegram', /(?<!\d)\d{8,10}:AA[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])/g],
+    ['JWT', /(?<![\w-])eyJ[\w-]{10,2000}\.eyJ[\w-]{10,4000}\.[\w-]{20,1000}/g],
+    ['private key', /-----BEGIN (?:[A-Z]+ ){0,3}PRIVATE KEY(?: BLOCK)?-----(?=\s|\\n|\\r)/g],
+  ];
+  const URL_PASSWORD = /\b[a-z][a-z+]{1,15}:\/\/[^\s:/@"'<>`]{1,80}:([^\s/@"'<>`]{3,120})@[\w.-]{2,}/gi;
+  const ASSIGN = /(?:api[_-]?key|secret|token|passw(?:or)?d|passphrase|wachtwoord|access[_-]?key|toegangscode|access[_-]?code|subscription[_-]?key)[\w-]{0,40}["']?\s{0,4}(?::|=>?)\s{0,4}(["'`])([^"'`\s]{6,300})\1/gi;
+  const ENV = /^(?:export\s+)?[\w.]{0,60}(?:key|secret|token|passw(?:or)?d|wachtwoord)[\w.]{0,40}\s*[=:]\s*([^\s"'#]{6,300})\s*$/gim;
+  const DUMMY = /your|jouw|xxx|example|voorbeeld|changeme|placeholder|dummy|redacted|\.\.\.|…|[<>{}$()[\]]|\*\*|^(.)\1+$/i;
+  const looksSecret = (v) => !DUMMY.test(v) && /\d/.test(v) && /[a-z]/i.test(v) && !/^[a-z-]+\d?$/i.test(v) && new Set(v).size >= 5 && !/^(https?:|\.{0,2}\/|data:|#)/.test(v);
+
+  // These two look for the fixed part first and then backwards: much faster in large files.
+  function* backwards(s, re, before) {
+    for (const m of s.matchAll(re)) { const b = before.exec(s.slice(Math.max(0, m.index - 65), m.index)); if (b) yield { index: m.index - b[0].length, value: b[0] + m[0] }; }
+  }
+  const LOCAL = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}$/, STREET = /(?<!\p{L})\p{Lu}[\p{L}.'-]{1,30}$/u;
+  const EMAIL = /@(?:(?:[A-Za-z0-9-]{1,63}\.){1,5}[A-Za-z]{2,24}(?![A-Za-z0-9@-]))/g;
+  const SAFE_MAIL = /^(git|noreply|no-reply|donotreply)@|^support@github\.com$|@users\.noreply\.|[@.]example(\.|$)|@.*\.(test|invalid|localhost|local|example|png|jpe?g|gif|svg|webp|ico|js|mjs|cjs|ts|css|html|json|py|java|kt|txt|xml)$|@(noreply\.github\.com|email\.com|domain\.com|domein\.nl|voorbeeld\.nl|company\.com|test\.com|host\.com)$/i;
+  const isPrivateMail = (m) => !!m && m.includes('@') && !SAFE_MAIL.test(m);
+
+  const HOME = /(?:[A-Z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/)|(?<![\w.~/-])\/(?:home|Users)\/)([\p{L}\p{N}._-]{2,40})(?![\p{L}\p{N}._-])/gu;
+  const ANYONE = /^(user|users|username|name|you|me|naam|gebruiker|jouwnaam|yourname|your-name|runner|runneradmin|public|default|shared|root|ubuntu|node|app|vscode|codespace|circleci|linuxbrew|travis|jovyan|claude|student|docker|git|www|example|test|\.+)$/i;
+  const PHONE = /(?<![\d.,+\w-])(?:(?:\+|00)31[ -]?(?:\(0\))?[ -]?[1-9]|0[1-9])(?:[ -]?\d){8}(?![\d\w]|[.,]\d)/g;
+  const IBAN = /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![A-Za-z0-9])/g;
+  const BSN = /(?:\bbsn\b|burgerservicenummer|sofinummer)[^\d\n]{0,30}(\d{9}|\d{4}[. ]\d{2}[. ]\d{3})(?!\d)/gi;
+  const ADDRESS = /(?:straat|laan|weg|plein|singel|gracht|dreef|kade|steeg|dijk|lei) \d{1,4}(?: ?[a-zA-Z])?(?![A-Za-z\u00c0-\u024f\d%°])/g;
+
+  function ibanOk(s) {
+    const c = s.replace(/ /g, '');
+    if (c.length < 15 || c.length > 34 || (c.startsWith('NL') && !/^NL\d{2}[A-Z]{4}\d{10}$/.test(c))) return false;
+    let r = 0;
+    for (const ch of c.slice(4) + c.slice(0, 4)) r = Number(String(r) + parseInt(ch, 36)) % 97;
+    return r === 1;
+  }
+  const bsnOk = (s) => { const d = [...s.replace(/\D/g, '')].map(Number); return d.length === 9 && d.reduce((a, x, i) => a + x * (i === 8 ? -1 : 9 - i), 0) % 11 === 0 && new Set(d).size > 1; };
+  const mask = (s) => (s.length <= 8 ? '•'.repeat(s.length) : s.slice(0, 4) + '…' + s.slice(-2) + ` (${s.length})`);
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wordsRegex = (words) => {
+    const list = words.map((w) => w.trim()).filter((w) => w.length > 1).sort((a, b) => b.length - a.length);
+    return list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((w) => escape(w).replace(/\s+/g, '[\\s_-]+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
+  };
+
+  // Text rules. loud = only keys and own words, for programs and other binary files.
+  function scanText(s, words, { loud = false, env = false, lock = false, only = false } = {}) {
+    const hits = [], taken = [];
+    let starts = null;
+    const lineOf = (at) => {
+      if (!starts) { starts = [0]; for (let i = s.indexOf('\n'); i >= 0; i = s.indexOf('\n', i + 1)) starts.push(i + 1); }
+      let a = 0, b = starts.length;
+      while (b - a > 1) { const m = (a + b) >> 1; if (starts[m] <= at) a = m; else b = m; }
+      return a + 1;
+    };
+    const add = (rule, at, value, extra = {}) => hits.push({ rule, value, line: loud ? 0 : lineOf(at), ...extra });
+    const free = (a, b) => !taken.some(([x, y]) => a < y && b > x);
+    if (!only) for (const [name, re] of KEYS) for (const m of s.matchAll(re)) {
+      if (DUMMY.test(m[0].replace(/^-----.*/, '')) || !free(m.index, m.index + m[0].length)) continue;
+      taken.push([m.index, m.index + m[0].length]);
+      add('key', m.index, m[0], { shown: name === 'private key' ? m[0] : `${name}: ${mask(m[0])}` });
+    }
+    if (words) for (const m of s.matchAll(words)) add('word', m.index, m[0], { fold: true });
+    if (loud || only) return hits;
+    const secret = (re, g, rule) => {
+      for (const m of s.matchAll(re)) {
+        const v = m[g], end = m.index + m[0].length;
+        if (rule === 'key') taken.push([m.index, end]); // user:password@host is never an email address
+        if ((rule === 'key' ? DUMMY.test(v) || /^(pass|password|pwd|wachtwoord)$/i.test(v) : !looksSecret(v) || !free(m.index, end))) continue;
+        if (rule !== 'key') taken.push([m.index, end]);
+        add(rule, m.index, v, { shown: mask(v) });
+      }
+    };
+    secret(URL_PASSWORD, 1, 'key');
+    secret(ASSIGN, 2, 'maybeKey');
+    if (env) secret(ENV, 1, 'maybeKey');
+    if (!lock) for (const m of backwards(s, EMAIL, LOCAL)) if (isPrivateMail(m.value) && free(m.index, m.index + m.value.length)) add('email', m.index, m.value, { fold: true });
+    for (const m of s.matchAll(HOME)) if (!ANYONE.test(m[1])) add('homePath', m.index, m[0]);
+    for (const m of s.matchAll(IBAN)) if (ibanOk(m[0])) add('iban', m.index, m[0]);
+    for (const m of s.matchAll(BSN)) if (bsnOk(m[1])) add('bsn', m.index, m[1]);
+    for (const m of s.matchAll(PHONE)) if (new Set(m[0].replace(/\D/g, '')).size > 3 && !'01234567890'.includes(m[0])) add('phone', m.index, m[0]);
+    for (const m of backwards(s, ADDRESS, STREET)) add('address', m.index, m.value);
+    return hits;
+  }
+
+  // Two numbers of 32 bits as one: https://github.com/bryc/code/blob/master/jshash/experimental/cyrb53.js
+  function hash(s, from, to) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = from; i < to; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return 4294967296 * (2097151 & b) + (a >>> 0);
+  }
+  // Versions of one file are mostly the same. memo remembers the lines of earlier versions, so only new lines are searched.
+  function scanVersion(s, words, opt, memo) {
+    if (!memo || opt.loud) return scanText(s, words, opt);
+    const fresh = [], text = [], seen = [], hits = [];
+    for (let at = 0, line = 1; at <= s.length; line++) {
+      let end = s.indexOf('\n', at);
+      if (end < 0) end = s.length;
+      const h = hash(s, at, end);
+      if (!memo.has(h)) { memo.set(h, null); fresh.push(h); text.push(s.slice(at, end)); }
+      seen.push(h);
+      at = end + 1;
+    }
+    for (const x of scanText(text.join('\n'), null, opt)) { const h = fresh[x.line - 1]; memo.set(h, [...(memo.get(h) || []), x]); }
+    seen.forEach((h, i) => { for (const x of memo.get(h) || []) hits.push({ ...x, line: i + 1 }); });
+    return words ? hits.concat(scanText(s, words, { ...opt, only: true })) : hits; // own words can run over two lines
+  }
+
+  // Names of files that usually hold keys.
+  const KEY_FILE = /(^|\/)(\.env(\.(?!example|sample|template|dist)[\w.-]+)?|id_(rsa|dsa|ecdsa|ed25519)|\.git-credentials|\.netrc|_netrc|\.pgpass|[^/]+\.(pem|p12|pfx|keystore|jks|ppk|kdbx))$/i;
+  const MAYBE_FILE = /(^|\/)[^/]*(wachtwoord|password|credential|secret)[^/]*\.(txt|json|ya?ml|csv|ini|docx?|xlsx?)$/i;
+  function scanName(path, words) {
+    const hits = [], name = path.split('/').pop();
+    if (KEY_FILE.test(path)) hits.push({ rule: 'keyFile', value: name });
+    else if (MAYBE_FILE.test(path)) hits.push({ rule: 'maybeKey', value: name });
+    if (/\.(ab1|abi|fsa|hid)$/i.test(name)) hits.push({ rule: 'trace', value: name });
+    if (words) for (const m of path.matchAll(words)) hits.push({ rule: 'word', value: m[0], fold: true });
+    return hits.map((h) => ({ line: 0, ...h }));
+  }
+
+  // ---------- photos and video ----------
+
+  const latin = (b) => new TextDecoder('latin1').decode(b);
+  function find(b, codes, from = 0) {
+    for (let i = b.indexOf(codes[0], from); i >= 0; i = b.indexOf(codes[0], i + 1)) if (codes.every((c, k) => b[i + k] === c)) return i;
+    return -1;
+  }
+  function tiff(b) { // Exif block: https://www.media.mit.edu/pia/Research/deepview/exif.html
+    const out = {}, le = b[0] === 0x49, v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    if (!((le && b[1] === 0x49) || (b[0] === 0x4d && b[1] === 0x4d)) || v.getUint16(2, le) !== 42) return out;
+    const SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
+    const dir = (at) => {
+      const tags = new Map();
+      if (!at || at + 2 > b.length) return tags;
+      const n = v.getUint16(at, le);
+      for (let i = 0; i < n && at + 14 + i * 12 <= b.length; i++) {
+        const e = at + 2 + i * 12, type = v.getUint16(e + 2, le), count = v.getUint32(e + 4, le), len = (SIZE[type] || 1) * count;
+        const p = len <= 4 ? e + 8 : v.getUint32(e + 8, le);
+        if (p + len > b.length) continue;
+        tags.set(v.getUint16(e, le), type === 2 ? new TextDecoder().decode(b.subarray(p, p + count)).replace(/\0[^]*$/, '').trim()
+          : type === 5 ? Array.from({ length: count }, (_, k) => v.getUint32(p + k * 8, le) / v.getUint32(p + k * 8 + 4, le))
+            : type === 4 || type === 13 ? v.getUint32(p, le) : null);
+      }
+      return tags;
+    };
+    const main = dir(v.getUint32(4, le)), exif = dir(main.get(0x8769)), gps = dir(main.get(0x8825));
+    const deg = (a, ref) => (Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) ? (a[0] + a[1] / 60 + a[2] / 3600) * (/[SW]/.test(ref) ? -1 : 1) : NaN);
+    const lat = deg(gps.get(2), gps.get(1)), lon = deg(gps.get(4), gps.get(3));
+    if (lat || lon) out.gps = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    out.people = [main.get(0x13b), exif.get(0xa430)].filter((x) => typeof x === 'string' && x);
+    return out;
+  }
+  const IMAGE = /\.(jpe?g|png|webp|heic|heif|avif|tiff?|dng)$/i, VIDEO = /\.(mp4|mov|m4v|3gp|m4a)$/i;
+  function scanMedia(path, b) {
+    const hits = [], add = (rule, value) => { if (!hits.some((h) => h.rule === rule && h.value === value)) hits.push({ rule, value, line: 0 }); };
+    const blocks = [];
+    if (/\.(tiff?|dng)$/i.test(path)) blocks.push(b);
+    else {
+      for (let i = find(b, [0x45, 0x78, 0x69, 0x66, 0, 0]); i >= 0; i = find(b, [0x45, 0x78, 0x69, 0x66, 0, 0], i + 6)) blocks.push(b.subarray(i + 6)); // "Exif" + 2 zero bytes
+      const png = find(b, [0x65, 0x58, 0x49, 0x66]), webp = find(b, [0x45, 0x58, 0x49, 0x46]); // eXIf, EXIF
+      if (png > 0) blocks.push(b.subarray(png + 4));
+      if (webp > 0) blocks.push(b.subarray(webp + 8));
+    }
+    if (IMAGE.test(path)) for (const x of blocks) {
+      try { const t = tiff(x); if (t.gps) add('location', t.gps); (t.people || []).forEach((p) => add('property', p)); } catch { /* not a real Exif block */ }
+    }
+    const s = latin(b);
+    for (const m of s.matchAll(/exif:GPSLatitude(?:="|>)([^"<]{1,40})/g)) add('location', m[1]);
+    if (VIDEO.test(path)) for (const m of s.matchAll(/[+-]\d{2}\.\d{2,8}[+-]\d{3}\.\d{2,8}(?:[+-][\d.]{1,10})?\//g)) add('location', m[0]);
+    return hits;
+  }
+
+  // ---------- Word, Excel, PowerPoint, zip and PDF ----------
+
+  const ZIP = /\.(docx|dotx|docm|xlsx|xlsm|pptx|potx|odt|ods|odp|zip)$/i;
+  const MAX = 40e6;
+  async function unzip(b, inflateRaw) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = [];
+    let end = b.length - 22;
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error('zip');
+    let p = v.getUint32(end + 16, true), total = 0, all = true;
+    for (let i = v.getUint16(end + 10, true); i > 0; i--) {
+      const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), full = v.getUint32(p + 24, true), at = v.getUint32(p + 42, true);
+      const nameLen = v.getUint16(p + 28, true), name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nameLen)), locked = v.getUint16(p + 8, true) & 1;
+      p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      if (name.endsWith('/')) continue;
+      total += full;
+      if (locked || total > MAX || (method !== 0 && method !== 8)) { all = false; continue; }
+      const start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = b.subarray(start, start + size);
+      out.push({ name, data: method ? await inflateRaw(raw) : raw });
+    }
+    return { out, all };
+  }
+  const xmlText = (s) => s.replace(/<\/(?:w:p|a:p|text:p|si|row)>/g, '\n').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const TOOL = /^(python-docx|openpyxl|docx4j|apache poi|un-named|microsoft office user|user|gebruiker|unknown|claude|pandoc|libreoffice.*|)$/i;
+
+  // Scans one file. tools: { inflateRaw }. words: from wordsRegex.
+  async function scan(path, b, words, tools, memo = null, inside = false) {
+    const env = /(^|\/)(\.env[^/]*|[^/]+\.(env|ini|cfg|conf|properties|toml|ya?ml))$|wachtwoord|password/i.test(path);
+    const unread = (note) => ({ rule: 'unread', value: path.split('/').pop(), note, line: 0 });
+    if (!b) return [unread('damaged')];
+    if (b.length > MAX) return [unread('large')];
+    if (ZIP.test(path)) {
+      try {
+        const { out, all } = await unzip(b, tools.inflateRaw), hits = all ? [] : [unread('zip')];
+        for (const f of out) {
+          if (/^(word|xl|ppt)\/|^content\.xml$/.test(f.name) && /\.xml$/.test(f.name)) hits.push(...scanText(xmlText(new TextDecoder().decode(f.data)), words).map((h) => ({ ...h, line: 0, inside: f.name })));
+          else if (/^(docProps\/core|meta)\.xml$/.test(f.name)) {
+            const s = new TextDecoder().decode(f.data);
+            for (const m of s.matchAll(/<(dc:creator|cp:lastModifiedBy|meta:initial-creator)[^>]*>([^<]*)</g)) if (!TOOL.test(m[2].trim())) hits.push({ rule: 'property', value: m[2].trim(), line: 0 });
+          } else if (ZIP.test(f.name) && inside) hits.push(unread('zip'));
+          else hits.push(...[...scanName(f.name, words), ...await scan(f.name, f.data, words, tools, null, true)].map((h) => ({ ...h, inside: f.name })));
+        }
+        return hits;
+      } catch { return [unread('damaged')]; }
+    }
+    if (IMAGE.test(path) || VIDEO.test(path)) return [...scanMedia(path, b), ...scanText(latin(b), null, { loud: true })];
+    if (/\.pdf$/i.test(path)) {
+      const s = latin(b), hits = [unread('pdf'), ...scanText(s, words, { loud: true })];
+      for (const m of s.matchAll(/\/Author\s*\(((?:\\.|[^\\)]){1,200})\)/g)) {
+        const name = m[1].startsWith('\xfe\xff') ? m[1].slice(2).replace(/\0/g, '') : m[1];
+        if (!TOOL.test(name.trim())) hits.push({ rule: 'property', value: name.trim(), line: 0 });
+      }
+      return hits;
+    }
+    if (/\.(7z|rar|gz|tgz|xz|bz2|bundle|doc|xls|ppt)$/i.test(path)) return [unread('packed'), ...scanText(latin(b), words, { loud: true })];
+    if (b[0] === 0xff && b[1] === 0xfe) return scanText(new TextDecoder('utf-16le').decode(b), words, { env });
+    if (b[0] === 0xfe && b[1] === 0xff) return scanText(new TextDecoder('utf-16be').decode(b), words, { env });
+    const lock = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock)$/.test(path); // addresses of package authors
+    const binary = b.subarray(0, 8000).includes(0);
+    return scanVersion(binary ? latin(b) : new TextDecoder().decode(b), words, { loud: binary, env, lock }, memo);
+  }
+  return { LEVEL, scan, scanText, scanName, wordsRegex, isPrivateMail, mask };
+})();
+if (typeof module !== 'undefined') module.exports = Rules;
+</script>
+<script>
+'use strict';
+// Checks a whole folder: current files, every older version in .git, commit authors and messages.
+if (typeof module !== 'undefined') { globalThis.Git = require('./git.js'); globalThis.Rules = require('./rules.js'); }
+const Check = (() => {
+  // .gitignore rules, https://git-scm.com/docs/gitignore. Later rules win.
+  function ignoreRules(text, dir) {
+    return text.split(/\r?\n/).map((line) => {
+      let s = line.replace(/(?<!\\)\s+$/, '');
+      if (!s || s.startsWith('#')) return null;
+      const not = s.startsWith('!');
+      if (not) s = s.slice(1);
+      const folder = s.endsWith('/');
+      s = s.replace(/\/$/, '').replace(/^\\(?=[#!])/, '');
+      const fixed = s.includes('/');
+      s = s.replace(/^\//, '');
+      const re = s.replace(/\\(.)|\*\*\/|\/\*\*$|\*+|\?|\[!?[^\]]+\]|[.+^${}()|[\]\\]/g, (m, esc) => (esc ? '\\' + esc : m === '**/' ? '(?:.*/)?' : m === '/**' ? '/.*' : m[0] === '*' ? '[^/]*' : m === '?' ? '[^/]' : /^\[.+\]$/.test(m) ? m.replace('[!', '[^') : '\\' + m));
+      try { return { not, folder, dir, re: new RegExp(`^${fixed ? '' : '(?:.*/)?'}${re}$`) }; } catch { return null; }
+    }).filter(Boolean);
+  }
+  function ignored(path, rules) {
+    const parts = path.split('/');
+    for (let i = 1; i <= parts.length; i++) { // a file in an ignored folder cannot come back
+      const p = parts.slice(0, i).join('/');
+      let hit = false;
+      for (const r of rules) if (p.startsWith(r.dir) && (!r.folder || i < parts.length) && r.re.test(p.slice(r.dir.length))) hit = !r.not;
+      if (hit) return true;
+    }
+    return false;
+  }
+
+  // Folders in this list that are a repository themselves; the ones closest to the top.
+  function roots(files) {
+    const all = files.map((f) => /^(.*?\/)?\.git\/HEAD$/.exec(f.path)).filter(Boolean).map((m) => m[1] || '');
+    const least = Math.min(...all.map((d) => d.split('/').length));
+    return all.filter((d) => d.split('/').length === least).sort();
+  }
+
+  async function blobId(bytes, algorithm) {
+    const head = new TextEncoder().encode(`blob ${bytes.length}\0`), b = new Uint8Array(head.length + bytes.length);
+    b.set(head); b.set(bytes, head.length);
+    return [...new Uint8Array(await crypto.subtle.digest(algorithm, b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  const noCr = (b) => (b.includes(13) && !b.subarray(0, 8000).includes(0) ? b.filter((c, i) => c !== 13 || b[i + 1] !== 10) : b);
+
+  // files: [{ path, read }]. tools: { inflate, inflateRaw }. Returns { findings, stats }.
+  async function run(files, { root = '', words = [], tools, progress = () => {} }) {
+    const list = files.filter((f) => f.path.startsWith(root)).map((f) => ({ path: f.path.slice(root.length), read: f.read }));
+    const inGit = new Map(list.filter((f) => f.path.startsWith('.git/')).map((f) => [f.path.slice(5), f]));
+    const work = list.filter((f) => !/(^|\/)\.git(\/|$)/.test(f.path));
+    const re = Rules.wordsRegex(words), found = new Map();
+    const stats = { files: 0, ignored: 0, commits: 0, versions: 0, history: 'none', problems: [] };
+    const add = (hit, where) => {
+      const key = hit.rule + '\n' + (hit.fold ? hit.value.toLowerCase() : hit.value);
+      if (!found.has(key)) found.set(key, { rule: hit.rule, level: Rules.LEVEL[hit.rule], value: hit.value, shown: hit.shown || hit.value, note: hit.note, places: [] });
+      const { places } = found.get(key), path = where.path && hit.inside ? `${where.path} → ${hit.inside}` : where.path;
+      // The same value in later versions of the same file is one place.
+      const old = places.find((p) => p.kind === where.kind && p.path === path && (path || p.commit === where.commit));
+      if (!old) places.push({ ...where, path, line: hit.line });
+      else if (where.state !== 'history' && old.state === 'history') Object.assign(old, { state: where.state, line: hit.line });
+    };
+
+    let git = null;
+    if (inGit.has('HEAD')) {
+      try { git = await Git.open(inGit, tools.inflate); stats.history = git.problems.size ? 'part' : 'full'; } catch { stats.history = 'failed'; }
+      if (git && !git.commits.length) stats.history = git.problems.size ? 'failed' : 'empty';
+    } else if (list.some((f) => f.path === '.git')) stats.history = 'failed'; // worktree or submodule
+
+    // Current files: the ones that are also in git are scanned there.
+    const rules = inGit.has('info/exclude') ? ignoreRules(new TextDecoder().decode(await inGit.get('info/exclude').read()), '') : [];
+    for (const f of work.filter((x) => /(^|\/)\.gitignore$/.test(x.path)).sort((a, b) => a.path.length - b.path.length)) rules.push(...ignoreRules(new TextDecoder().decode(await f.read()), f.path.slice(0, -10)));
+    const versions = git ? git.versions : [], known = new Set(versions.map((v) => v.id + v.path)), now = new Set(), tracked = new Set(versions.map((v) => v.path));
+    let done = 0;
+    for (const f of work) {
+      await progress(done++, work.length + versions.length);
+      if (!tracked.has(f.path) && ignored(f.path, rules)) { stats.ignored++; continue; }
+      stats.files++;
+      let bytes = null;
+      try { bytes = await f.read(); } catch { /* reported as unread */ }
+      if (git && bytes) {
+        const same = [bytes, noCr(bytes)];
+        let id = null;
+        for (const b of same) { const x = await blobId(b, git.algorithm); if (known.has(x + f.path)) { id = x; break; } }
+        if (id) { now.add(id + f.path); continue; }
+      }
+      const where = { kind: 'file', path: f.path, state: git ? 'new' : 'now' };
+      for (const h of [...Rules.scanName(f.path, re), ...await Rules.scan(f.path, bytes, re, tools)]) add(h, where);
+    }
+
+    if (git) {
+      const memos = new Map(), scanned = new Map(); // the same contents under another name are scanned once per extension
+      for (const v of versions) {
+        await progress(done++, work.length + versions.length);
+        const key = v.id + v.path.split('.').pop();
+        if (!memos.has(v.path)) memos.set(v.path, new Map());
+        if (!scanned.has(key)) scanned.set(key, await Rules.scan(v.path, await git.blob(v.id), re, tools, memos.get(v.path)));
+        const where = { kind: 'file', path: v.path, state: now.has(v.id + v.path) ? 'now' : 'history', commit: v.commit.id, time: v.commit.committer?.time };
+        for (const h of [...Rules.scanName(v.path, re), ...scanned.get(key)]) add(h, where);
+      }
+      const people = [...git.commits.flatMap((c) => [[c.author, c, 'author'], [c.committer, c, 'committer']]), ...git.tags.map((t) => [t.tagger, t, 'tagger'])];
+      const loginOf = (p) => /^(?:\d+\+)?([^@]+)@users\.noreply/i.exec(p?.email)?.[1].toLowerCase();
+      const logins = new Set(people.map(([p]) => loginOf(p)));
+      for (const [p, c] of people) {
+        if (!p) continue;
+        const where = { kind: 'author', commit: c.id, time: p.time, state: 'history' };
+        if (Rules.isPrivateMail(p.email)) add({ rule: 'authorEmail', value: p.email, fold: true }, where);
+        if (p.name && !/\[bot\]$|^(claude|github|github actions|root|user)$/i.test(p.name) && !logins.has(p.name.toLowerCase())) add({ rule: 'authorName', value: p.name }, where);
+        if (re) for (const m of `${p.name} ${p.email}`.matchAll(re)) add({ rule: 'word', value: m[0], fold: true }, where);
+      }
+      for (const c of [...git.commits, ...git.tags]) {
+        const where = { kind: 'message', commit: c.id, time: (c.committer || c.tagger)?.time, state: 'history' };
+        for (const h of Rules.scanText(c.message, re)) add(h, where);
+      }
+      for (const b of git.branches) if (re) for (const m of b.matchAll(re)) add({ rule: 'word', value: m[0], fold: true, line: 0 }, { kind: 'branch', path: b, state: 'now' });
+      stats.commits = git.commits.length; stats.versions = versions.length; stats.problems = [...git.problems];
+      if (git.problems.size && stats.history === 'full') stats.history = 'part';
+    }
+    const order = Object.keys(Rules.LEVEL);
+    const findings = [...found.values()].sort((a, b) => order.indexOf(a.rule) - order.indexOf(b.rule) || b.places.length - a.places.length);
+    return { findings, stats };
+  }
+  const allowed = (finding, ok) => ok.some((x) => x.trim().toLowerCase() === finding.value.toLowerCase() || x.trim() === finding.shown);
+  return { run, roots, allowed, ignoreRules, ignored };
+})();
+if (typeof module !== 'undefined') module.exports = Check;
+</script>
+<script>
+'use strict';
+// An invented repository, put together in memory. Leaks are glued together here so that this file stays clean itself.
+const Example = (() => {
+  const enc = (s) => new TextEncoder().encode(s), at = '@';
+  const join = (...parts) => { const all = parts.map((p) => (typeof p === 'string' ? enc(p) : p)), out = new Uint8Array(all.reduce((n, p) => n + p.length, 0)); let i = 0; for (const p of all) { out.set(p, i); i += p.length; } return out; };
+  const deflate = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  async function files() {
+    const out = new Map(), work = new Map();
+    const store = async (type, data) => {
+      const raw = join(`${type} ${data.length}\0`, data), id = [...new Uint8Array(await crypto.subtle.digest('SHA-1', raw))].map((x) => x.toString(16).padStart(2, '0')).join('');
+      out.set(`.git/objects/${id.slice(0, 2)}/${id.slice(2)}`, await deflate(raw));
+      return id;
+    };
+    const bytes = (id) => Uint8Array.from(id.match(/../g), (h) => parseInt(h, 16));
+    const readme = '# Meetapp\n\nProject van Noor en Sam.\nVragen: noor.bakker' + at + 'mailbox.nl\n';
+    const key = 'const token = "ghp' + '_' + 'Zx81Kq27Vb39'.repeat(3) + '";\n';
+    const steps = [
+      ['Eerste versie', { 'README.md': '# Meetapp\n', 'app.js': key + 'start(token);\n' }],
+      ['Sleutel weggehaald', { 'README.md': '# Meetapp\n', 'app.js': 'start(prompt("Token?"));\n' }],
+      ['Uitleg toegevoegd', { 'README.md': readme, 'app.js': 'start(prompt("Token?"));\n' }],
+    ];
+    let parent = '', time = 1790000000;
+    for (const [message, tree] of steps) {
+      const rows = [];
+      for (const [name, s] of Object.entries(tree)) { rows.push(join(`100644 ${name}\0`, bytes(await store('blob', enc(s))))); work.set(name, enc(s)); }
+      const who = `noor <noor.bakker${at}mailbox.nl> ${time += 86400} +0100`;
+      parent = await store('commit', enc(`tree ${await store('tree', join(...rows))}\n${parent ? `parent ${parent}\n` : ''}author ${who}\ncommitter ${who}\n\n${message}\n`));
+    }
+    out.set('.git/HEAD', enc('ref: refs/heads/main\n'));
+    out.set('.git/refs/heads/main', enc(parent + '\n'));
+    work.set('notities.txt', enc('Gemaakt in C:\\Users\\' + 'noorb\\Documents\\meetapp\n'));
+    return [...out, ...work].map(([path, b]) => ({ path, read: async () => b }));
+  }
+  return { files };
+})();
+if (typeof module !== 'undefined') module.exports = Example;
+</script>
+<script>
+'use strict';
+const TEXT = {
+  nl: {
+    app: 'Publiceercheck', choose: 'Open een projectmap', release: 'Laat los om te controleren',
+    startTitle: 'Wat staat er straks openbaar?',
+    startText: 'Sleep de map van een repository in dit venster voordat je hem openbaar maakt. Je ziet welke e-mailadressen, namen, sleutels en fotolocaties erin staan, ook in oude versies en in de namen bij de commits.',
+    example: 'Open het voorbeeld', privacy: 'Je bestanden blijven op je eigen computer. Na het openen blokkeert de browser elke verbinding.',
+    lists: 'Eigen lijsten', words: 'Zoek ook naar', wordsHelp: 'Bijvoorbeeld je achternaam, studentnummer of namen van klasgenoten. Eén per regel.',
+    ok: 'Mag openbaar zijn', okHelp: 'Deze gegevens worden niet meer gemeld. Eén per regel.', keep: 'Onthouden op deze computer',
+     again: 'Controleer opnieuw', busy: 'Bezig: {n} van {m}', opening: 'Map lezen.', failed: 'Deze map is niet te lezen. Sluit programma’s die hem gebruiken en probeer het opnieuw.', dropFailed: 'Slepen lukt niet in deze browser. Gebruik de knop “Open een projectmap”.', none: 'Er zitten geen bestanden in deze map.',
+    several: 'In deze map zitten meerdere repositories. Kies er één:',
+    stop: 'Nog niet openbaar maken', stopText: '{n} dingen horen niet openbaar te staan.', stopText1: 'Eén ding hoort niet openbaar te staan.', andCheck: 'Kijk ook {n} andere na.',
+    check: 'Eerst nakijken', checkText: '{n} dingen om zelf te beoordelen.', checkText1: 'Eén ding om zelf te beoordelen.', clean: 'Niets gevonden', cleanText: 'Dit programma herkent niet alles. Kijk zelf nog naar namen, afbeeldingen en screenshots.',
+    partly: 'Niets gevonden, maar niet alles is gecontroleerd',
+    checked: 'Gecontroleerd: {files} bestanden, {versions} opgeslagen versies en {commits} commits.', ignored: '{n} bestanden slaat git over door .gitignore. Die zijn niet gecontroleerd; zet ze dus niet met de hand op GitHub.',
+    history: {
+      full: 'De hele geschiedenis in deze map is gecontroleerd.', none: 'De geschiedenis is niet gecontroleerd: er zit geen .git-map in. Oude versies en e-mailadressen bij commits kunnen dus nog iets bevatten. Open de map die je met git of GitHub Desktop hebt gekloond, geen gedownloade zip.',
+      part: 'De geschiedenis is maar deels gecontroleerd, want een deel ontbreekt in deze map. Kloon de repository opnieuw en volledig.', failed: 'De geschiedenis kon niet worden gelezen. Kloon de repository opnieuw en volledig.', empty: 'Er zijn nog geen commits.',
+    },
+    allow: 'Mag openbaar', save: 'Lijst opslaan', saveName: 'publiceercheck.txt', fix: 'Zo los je het op', hidden: '{n} verborgen omdat ze openbaar mogen zijn.',
+    state: { now: 'in de huidige bestanden', history: 'alleen in de geschiedenis', new: 'nog niet gecommit' }, stateAuthor: 'bij commits',
+    line: 'regel {n}', commit: 'commit {id}', author: 'auteur van commit {id}', message: 'bericht van {id}', branch: 'naam van branch of tag', more: 'en nog {n}',
+    levels: { stop: 'Oplossen', check: 'Nakijken' },
+    notes: { large: 'groter dan 40 MB', damaged: 'beschadigd of niet te lezen', zip: 'een deel van het archief is overgeslagen', pdf: 'tekst in een pdf wordt niet gelezen', packed: 'ingepakt of oud bestandstype' },
+    rules: {
+      authorEmail: ['E-mailadres bij commits', 'Bij elke commit staat het e-mailadres van de maker. In een openbare repository kan iedereen dat lezen.', 'Zet op GitHub “Keep my email addresses private” en “Block command line pushes that expose my email” aan, en gebruik het noreply-adres dat daar staat. Oude commits veranderen daar niet door. Is de geschiedenis niet nodig, maak dan een nieuwe repository met één nieuwe commit. Wil je de geschiedenis houden, herschrijf die dan met git filter-repo.', 'https://github.com/settings/emails'],
+      key: ['Sleutel of wachtwoord', 'Met deze tekst kan iemand anders in je account of dienst.', 'Trek de sleutel eerst in bij de dienst en maak een nieuwe. Alleen verwijderen is niet genoeg, want oude versies blijven leesbaar.', 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository'],
+      keyFile: ['Bestand met sleutels', 'Dit soort bestand bevat meestal een sleutel of wachtwoord.', 'Zet de naam in .gitignore en haal het bestand ook uit de geschiedenis. Heeft het al openbaar gestaan, vervang dan de sleutel.', 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository'],
+      location: ['Locatie in foto of video', 'In het bestand staat waar het is gemaakt.', 'Sla de foto op zonder locatie: in Windows via Eigenschappen, Details, “Eigenschappen en persoonlijke gegevens verwijderen”. Een screenshot van de foto heeft ook geen locatie.'],
+      iban: ['Rekeningnummer', 'Dit is een geldig IBAN.', 'Vervang het door een verzonnen nummer.'],
+      bsn: ['Burgerservicenummer', 'Dit nummer voldoet aan de elfproef.', 'Verwijder het, ook uit de geschiedenis.'],
+      word: ['Tekst uit je eigen lijst', 'Deze tekst heb je zelf opgegeven.', 'Vervang de tekst, ook in bestandsnamen en oude versies.'],
+      maybeKey: ['Mogelijk een sleutel', 'Dit lijkt op een sleutel of wachtwoord, maar het programma weet het niet zeker.', 'Is het echt een sleutel, trek die dan in en maak een nieuwe.'],
+      email: ['E-mailadres in een bestand', 'Kijk of dit adres openbaar mag zijn.', 'Vervang het adres of haal het weg.'],
+      authorName: ['Naam bij commits', 'Deze naam staat bij de commits.', 'Wil je je naam niet tonen, stel dan je gebruikersnaam in met git config --global user.name en maak de geschiedenis opnieuw.'],
+      property: ['Naam in de bestandseigenschappen', 'Word, Excel, pdf’s en foto’s bewaren de naam van de maker.', 'Verwijder de eigenschappen in Word of Excel via Bestand, Info, Controleren op problemen, Document controleren.'],
+      phone: ['Telefoonnummer', 'Dit lijkt op een Nederlands telefoonnummer.', 'Vervang het door een verzonnen nummer.'],
+      address: ['Adres', 'Dit lijkt op een straat met huisnummer.', 'Vervang het als het van een echt persoon is.'],
+      homePath: ['Map met gebruikersnaam', 'Dit pad laat je gebruikersnaam op je computer zien.', 'Gebruik een pad dat begint bij de projectmap.'],
+      trace: ['Meetbestand van een sequencer', 'In .ab1-, .fsa- en .hid-bestanden staan de samplenaam en vaak de gebruiker en het apparaat.', 'Haal de namen uit .ab1- en .fsa-bestanden met de Trace-anonimiseerder. Het DNA-profiel zelf blijft herleidbaar.', 'https://github.com/svgbml/trace-anonymiser'],
+      unread: ['Niet helemaal gecontroleerd', 'Deze bestanden kan het programma niet of maar deels lezen.', 'Open ze zelf en kijk of er persoonlijke gegevens in staan.'],
+    },
+   
+    limits: ['Alleen bekende patronen en je eigen woordenlijst worden gevonden. Een naam die niet in de lijst staat, herkent het programma niet.',
+      'Tekst in afbeeldingen, zoals een naam op een screenshot, wordt niet gelezen. Tekst in pdf’s ook niet.',
+      'Op GitHub kan meer staan dan in deze map: issues, pull requests, releases en commits die je hebt overschreven.',
+      'Heeft een sleutel ooit openbaar gestaan, trek hem dan in. Verwijderen maakt hem niet weer geheim.',
+      'Stashes en losse commits die bij geen branch of tag horen, worden overgeslagen, omdat git die niet pusht.',
+      'Bestanden boven 40 MB worden overgeslagen en gemeld.'],
+   
+  },
+  en: {
+    app: 'Pre-publish Checker', choose: 'Open a project folder', release: 'Drop to check',
+    startTitle: 'What will be public?',
+    startText: 'Drop a repository folder in this window before you make it public. You see which email addresses, names, keys and photo locations are in it, including old versions and the names on commits.',
+    example: 'Open the example', privacy: 'Your files stay on your own computer. After opening, the browser blocks every connection.',
+    lists: 'Your own lists', words: 'Also search for', wordsHelp: 'For example your surname, student number or names of classmates. One per line.',
+    ok: 'May be public', okHelp: 'These are no longer reported. One per line.', keep: 'Remember on this computer',
+     again: 'Check again', busy: 'Working: {n} of {m}', opening: 'Reading the folder.', failed: 'This folder cannot be read. Close programs that use it and try again.', dropFailed: 'Dropping does not work in this browser. Use the “Open a project folder” button.', none: 'There are no files in this folder.',
+    several: 'This folder holds more than one repository. Choose one:',
+    stop: 'Do not publish yet', stopText: '{n} things should not be public.', stopText1: 'One thing should not be public.', andCheck: 'Look at {n} more as well.',
+    check: 'Look at this first', checkText: '{n} things to judge yourself.', checkText1: 'One thing to judge yourself.', clean: 'Nothing found', cleanText: 'This program does not recognise everything. Still look at names, images and screenshots yourself.',
+    partly: 'Nothing found, but not everything was checked',
+    checked: 'Checked: {files} files, {versions} stored versions and {commits} commits.', ignored: 'Git skips {n} files because of .gitignore. They were not checked, so do not upload them to GitHub by hand.',
+    history: {
+      full: 'The whole history in this folder was checked.', none: 'The history was not checked: there is no .git folder. Old versions and email addresses on commits can still hold something. Open the folder you cloned with git or GitHub Desktop, not a downloaded zip.',
+      part: 'Only part of the history was checked, because some of it is missing from this folder. Clone the repository again in full.', failed: 'The history could not be read. Clone the repository again in full.', empty: 'There are no commits yet.',
+    },
+    allow: 'May be public', save: 'Save list', saveName: 'pre-publish-check.txt', fix: 'How to fix it', hidden: '{n} hidden because they may be public.',
+    state: { now: 'in the current files', history: 'only in the history', new: 'not committed yet' }, stateAuthor: 'on commits',
+    line: 'line {n}', commit: 'commit {id}', author: 'author of commit {id}', message: 'message of {id}', branch: 'branch or tag name', more: 'and {n} more',
+    levels: { stop: 'Fix', check: 'Look at' },
+    notes: { large: 'larger than 40 MB', damaged: 'damaged or unreadable', zip: 'part of the archive was skipped', pdf: 'text in a PDF is not read', packed: 'packed or old file type' },
+    rules: {
+      authorEmail: ['Email address on commits', 'Every commit carries the email address of its author. In a public repository anyone can read it.', 'On GitHub, turn on “Keep my email addresses private” and “Block command line pushes that expose my email”, and use the noreply address shown there. That does not change old commits. If you do not need the history, make a new repository with one new commit. To keep the history, rewrite it with git filter-repo.', 'https://github.com/settings/emails'],
+      key: ['Key or password', 'With this text someone else can get into your account or service.', 'First revoke the key at the service and make a new one. Deleting it is not enough, because old versions stay readable.', 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository'],
+      keyFile: ['File that holds keys', 'This kind of file usually holds a key or password.', 'Add its name to .gitignore and remove the file from the history too. If it has been public, replace the key.', 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository'],
+      location: ['Location in photo or video', 'The file says where it was made.', 'Save the photo without its location: in Windows under Properties, Details, “Remove Properties and Personal Information”. A screenshot of the photo has no location either.'],
+      iban: ['Bank account number', 'This is a valid IBAN.', 'Replace it with an invented number.'],
+      bsn: ['Dutch citizen service number', 'This number passes the check for a BSN.', 'Remove it, also from the history.'],
+      word: ['Text from your own list', 'You entered this text yourself.', 'Replace the text, also in file names and old versions.'],
+      maybeKey: ['Possibly a key', 'This looks like a key or password, but the program is not sure.', 'If it is a real key, revoke it and make a new one.'],
+      email: ['Email address in a file', 'Check whether this address may be public.', 'Replace the address or take it out.'],
+      authorName: ['Name on commits', 'This name is on the commits.', 'If you do not want to show your name, set your username with git config --global user.name and make the history again.'],
+      property: ['Name in the file properties', 'Word, Excel, PDF and photo files keep the name of their author.', 'Remove the properties in Word or Excel under File, Info, Check for Issues, Inspect Document.'],
+      phone: ['Phone number', 'This looks like a Dutch phone number.', 'Replace it with an invented number.'],
+      address: ['Address', 'This looks like a Dutch street and house number.', 'Replace it if it belongs to a real person.'],
+      homePath: ['Folder with a username', 'This path shows the username on your computer.', 'Use a path that starts at the project folder.'],
+      trace: ['Sequencer data file', '.ab1, .fsa and .hid files hold the sample name and often the user and instrument.', 'Take the names out of .ab1 and .fsa files with Trace Anonymiser. The DNA profile itself can still lead to a person.', 'https://github.com/svgbml/trace-anonymiser'],
+      unread: ['Not fully checked', 'The program cannot read these files, or only in part.', 'Open them yourself and look for personal details.'],
+    },
+   
+    limits: ['Only known patterns and your own word list are found. The program does not recognise a name that is not in the list.',
+      'Text in images, such as a name on a screenshot, is not read. Neither is text in PDFs.',
+      'GitHub can hold more than this folder: issues, pull requests, releases and commits you have overwritten.',
+      'If a key was ever public, revoke it. Deleting it does not make it secret again.',
+      'Stashes and loose commits that belong to no branch or tag are skipped, because git does not push them.',
+      'Files over 40 MB are skipped and reported.'],
+   
+  },
+};
+TEXT.fill = (s, vars = {}) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+TEXT.place = (T, p) => {
+  const id = p.commit?.slice(0, 7), line = p.line ? ', ' + TEXT.fill(T.line, { n: p.line }) : '';
+  if (p.kind === 'author') return TEXT.fill(T.author, { id });
+  if (p.kind === 'message') return TEXT.fill(T.message, { id });
+  if (p.kind === 'branch') return `${T.branch}: ${p.path}`;
+  return p.path + line + (p.state === 'history' ? `, ${TEXT.fill(T.commit, { id })}` : '');
+};
+// Where a finding is, in one phrase: current files win over history.
+TEXT.state = (T, f) => (f.places.every((p) => p.kind === 'author' || p.kind === 'message') ? T.stateAuthor : T.state[['now', 'new', 'history'].find((s) => f.places.some((p) => p.state === s && p.kind !== 'author' && p.kind !== 'message'))]);
+TEXT.checked = (T, stats) => [TEXT.fill(T.checked, stats), T.history[stats.history], stats.ignored ? TEXT.fill(T.ignored, { n: stats.ignored }) : ''].filter(Boolean);
+TEXT.report = (T, findings, stats) => {
+  const out = [];
+  let rule = null;
+  for (const f of findings) {
+    if (f.rule !== rule) { rule = f.rule; out.push('', `${T.levels[f.level].toUpperCase()}: ${T.rules[rule][0]}`); }
+    out.push(`  ${f.shown}${f.note ? ` (${T.notes[f.note]})` : ''} [${TEXT.state(T, f)}]`, ...f.places.slice(0, 5).map((p) => '    ' + TEXT.place(T, p)));
+    if (f.places.length > 5) out.push('    ' + TEXT.fill(T.more, { n: f.places.length - 5 }));
+  }
+  return [...(findings.length ? out.slice(1) : [stats.history === 'full' ? T.clean : T.partly]), '', ...TEXT.checked(T, stats)].join('\n');
+};
+if (typeof module !== 'undefined') module.exports = globalThis.TEXT = TEXT;
+</script>
+<script>
+'use strict';
+const T = () => TEXT[lang];
+let folder = null, choices = [], result = null, message = null, running = 0, checkedWords = '';
+const unpack = (kind) => async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer());
+const tools = { inflate: unpack('deflate'), inflateRaw: unpack('deflate-raw') };
+const lines = (id) => $(id).value.split('\n').map((x) => x.trim()).filter(Boolean);
+
+// ---------- check ----------
+
+async function open(files) { // files: [{ path, read }]
+  result = null; choices = []; folder = null;
+  if (!files.length) { message = ['none']; render(); return; }
+  const roots = Check.roots(files), top = files[0].path.split('/')[0] + '/';
+  if (roots.length > 1) { choices = roots.map((root) => ({ files, root })); message = null; render(); $('choices').querySelector('button').focus(); return; }
+  await check({ files, root: roots[0] ?? (files.every((f) => f.path.startsWith(top)) ? top : '') });
+}
+async function check(what) {
+  const mine = ++running;
+  folder = what; choices = []; result = null; checkedWords = $('words').value;
+  let last = 0;
+  const progress = async (n, m) => {
+    if (mine !== running) throw new Error('stopped');
+    if (performance.now() - last < 100) return;
+    message = ['busy', { n, m }]; renderStatus();
+    await new Promise((r) => setTimeout(r)); // lets the screen update
+    last = performance.now();
+  };
+  message = ['opening']; render();
+  try {
+    const r = await Check.run(what.files, { root: what.root, words: lines('words'), tools, progress });
+    if (mine !== running) return;
+    result = r; message = null;
+  } catch { if (mine !== running) return; message = ['failed']; }
+  render();
+  if (result) $('verdict').focus();
+}
+const stop = () => { running++; folder = null; result = null; choices = []; message = null; };
+
+// ---------- screen ----------
+
+const shown = () => result.findings.filter((f) => !Check.allowed(f, lines('ok')));
+let said = false;
+function renderStatus() { // leaves a message of the updater alone until there is one of our own
+  if (message || said) $('status').textContent = message ? t(message[0], message[1]) : '';
+  said = !!message;
+}
+function render() {
+  renderStatus();
+  $('start').hidden = !!(result || choices.length);
+  $('choose').hidden = !choices.length;
+  $('banner').hidden = !result;
+  $('again').hidden = !folder;
+  $('clear').hidden = !(folder || choices.length);
+  $('choices').replaceChildren(...choices.map((c) => el('button', { type: 'button', onclick: () => check(c) }, c.root.replace(/\/$/, '') || '.')));
+  if (!result) { $('findings').replaceChildren(); return; }
+  const list = shown(), { stats } = result, n = list.filter((f) => f.level === 'stop').length, m = list.length - n, full = stats.history === 'full';
+  $('verdict').textContent = t(n ? 'stop' : m ? 'check' : full ? 'clean' : 'partly');
+  $('banner').className = n ? 'stop' : m || !full ? 'check' : 'clean';
+  $('summary').textContent = n ? (n === 1 ? t('stopText1') : t('stopText', { n })) + (m ? ' ' + t('andCheck', { n: m }) : '') : m ? (m === 1 ? t('checkText1') : t('checkText', { n: m })) : t('cleanText');
+  const [head, history, ignored] = TEXT.checked(T(), stats), hidden = result.findings.length - list.length;
+  $('stats').replaceChildren(el('li', {}, head), el('li', { className: full ? '' : 'warn' }, history), ...(ignored ? [el('li', {}, ignored)] : []), ...(hidden ? [el('li', {}, t('hidden', { n: hidden }))] : []));
+  $('save').disabled = !list.length;
+  const groups = Map.groupBy ? Map.groupBy(list, (f) => f.rule) : list.reduce((g, f) => g.set(f.rule, [...(g.get(f.rule) || []), f]), new Map());
+  $('findings').replaceChildren(...[...groups].map(([rule, items]) => group(rule, items)));
+}
+function group(rule, items) {
+  const [title, why, fix, link] = T().rules[rule], level = items[0].level;
+  const help = el('details', {}, el('summary', {}, t('fix')), el('p', {}, fix));
+  if (link) help.append(el('p', {}, el('a', { href: link, target: '_blank', rel: 'noreferrer' }, link.replace('https://', ''))));
+  return el('section', { className: 'group ' + level },
+    el('h3', {}, el('span', { className: 'tag' }, T().levels[level]), title), el('p', { className: 'dim' }, why), help,
+    el('ul', {}, ...items.map((f) => el('li', {},
+      el('div', { className: 'what' }, el('strong', {}, f.shown), f.note ? ` (${T().notes[f.note]})` : '', el('span', { className: 'state' }, TEXT.state(T(), f))),
+      el('div', { className: 'where' }, ...f.places.slice(0, 5).map((p) => el('div', {}, TEXT.place(T(), p))), ...(f.places.length > 5 ? [el('div', { className: 'dim' }, t('more', { n: f.places.length - 5 }))] : [])),
+      el('button', { type: 'button', onclick: () => allow(f) }, t('allow'))))));
+}
+function allow(f) {
+  // A key goes on the list in its masked form, so the key itself is not stored.
+  $('ok').value = [...lines('ok'), f.shown].join('\n');
+  store(); render(); $('verdict').focus();
+}
+function store() {
+  const on = $('keep').checked;
+  remember('keep', on || null);
+  for (const id of ['words', 'ok']) remember(id, on ? $(id).value : null);
+}
+// ---------- controls ----------
+
+$('files').onchange = async (e) => {
+  seal();
+  const list = [...e.target.files].map((f) => ({ path: f.webkitRelativePath || f.name, read: async () => new Uint8Array(await f.arrayBuffer()) }));
+  e.target.value = '';
+  await open(list);
+};
+$('example').onclick = async () => open(await Example.files());
+$('again').onclick = () => check(folder);
+$('words').onchange = () => { seal(); store(); if (result && $('words').value !== checkedWords) check(folder); };
+$('ok').oninput = () => { store(); if (result) render(); };
+$('keep').onchange = store;
+$('save').onclick = () => {
+  download(t('saveName'), TEXT.report(T(), shown(), result.stats).replace(/\n/g, '\r\n'), 'text/plain');
+};
+
+// Chrome and Edge refuse the older way (walk) on a page that was opened from disk, so handles come first.
+async function walkHandle(handle, path = handle.name) {
+  if (handle.kind === 'file') return [{ path, read: async () => new Uint8Array(await (await handle.getFile()).arrayBuffer()) }];
+  const out = [];
+  for await (const child of handle.values()) for (const f of await walkHandle(child, `${path}/${child.name}`)) out.push(f);
+  return out;
+}
+async function walk(entry) {
+  const path = entry.fullPath.slice(1);
+  if (entry.isFile) return [{ path, read: async () => new Uint8Array(await (await new Promise((ok, no) => entry.file(ok, no))).arrayBuffer()) }];
+  const reader = entry.createReader(), out = [];
+  for (;;) { // readEntries gives at most 100 at a time
+    const part = await new Promise((ok, no) => reader.readEntries(ok, no));
+    if (!part.length) return out;
+    for (const e of part) for (const f of await walk(e)) out.push(f);
+  }
+}
+let depth = 0;
+const hint = (on) => { $('hint').hidden = !on; };
+const isDrop = (e) => e.dataTransfer?.types.includes('Files');
+addEventListener('dragenter', (e) => { if (isDrop(e)) { e.preventDefault(); depth++; hint(true); } });
+addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+addEventListener('dragover', (e) => { if (isDrop(e)) e.preventDefault(); });
+addEventListener('drop', async (e) => {
+  if (!isDrop(e)) return;
+  e.preventDefault(); depth = 0; hint(false); stop(); seal();
+  const items = [...e.dataTransfer.items].filter((i) => i.kind === 'file'); // read them all before the first await
+  const entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean), handles = items.map((i) => i.getAsFileSystemHandle?.());
+  message = ['opening']; render();
+  let files;
+  try { files = (await Promise.all((await Promise.all(handles)).map((h) => walkHandle(h)))).flat(); } catch {
+    try { files = (await Promise.all(entries.map(walk))).flat(); } catch { message = ['dropFailed']; render(); return; }
+  }
+  await open(files);
+});
+if (recall('keep')) { $('keep').checked = true; $('lists').open = true; for (const id of ['words', 'ok']) $(id).value = recall(id) || ''; }
+start();
+</script>
+</body>
+</html>
